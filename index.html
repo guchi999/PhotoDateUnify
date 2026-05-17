@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Exif DateTime Unified Export</title>
+
+<!-- exif-js -->
+<script src="https://cdn.jsdelivr.net/npm/exif-js"></script>
+
+<!-- piexifjs -->
+<script src="https://cdn.jsdelivr.net/npm/piexifjs"></script>
+
+<style>
+    *{
+        box-sizing:border-box;
+    }
+
+    body{
+        font-family:sans-serif;
+        margin:0;
+        padding:16px;
+        background:#f5f5f5;
+        color:#222;
+    }
+
+    h1{
+        margin-top:0;
+        font-size:1.5rem;
+    }
+
+    .top-panel{
+        background:#fff;
+        padding:16px;
+        border-radius:12px;
+        margin-bottom:20px;
+        box-shadow:0 2px 8px rgba(0,0,0,0.08);
+    }
+
+    .radio-group{
+        display:flex;
+        flex-wrap:wrap;
+        gap:16px;
+        margin-bottom:16px;
+    }
+
+    .drop-area{
+        border:2px dashed #999;
+        border-radius:12px;
+        padding:30px;
+        text-align:center;
+        background:#fff;
+        transition:0.2s;
+        margin-bottom:20px;
+        cursor:pointer;
+    }
+
+    .drop-area.dragover{
+        background:#e8f4ff;
+        border-color:#0078ff;
+    }
+
+    input[type=file]{
+        display:none;
+    }
+
+    button{
+        padding:12px 20px;
+        border:none;
+        border-radius:8px;
+        background:#0078ff;
+        color:white;
+        font-size:16px;
+        cursor:pointer;
+    }
+
+    button:hover{
+        background:#005fcc;
+    }
+
+    .gallery{
+        display:grid;
+        grid-template-columns:repeat(4,1fr);
+        gap:16px;
+    }
+
+    @media (max-width:768px){
+        .gallery{
+            grid-template-columns:repeat(2,1fr);
+        }
+    }
+
+    .card{
+        background:#fff;
+        border-radius:12px;
+        overflow:hidden;
+        box-shadow:0 2px 8px rgba(0,0,0,0.08);
+        display:flex;
+        flex-direction:column;
+    }
+
+    .thumb{
+        width:100%;
+        aspect-ratio:1/1;
+        object-fit:cover;
+        background:#ddd;
+    }
+
+    .info{
+        padding:10px;
+        font-size:13px;
+        word-break:break-all;
+    }
+
+    .info div{
+        margin-bottom:6px;
+    }
+
+    .label{
+        font-weight:bold;
+    }
+</style>
+</head>
+
+<body>
+
+<h1>Exif DateTime 統一ツール</h1>
+
+<div class="top-panel">
+
+    <div class="radio-group">
+        <label>
+            <input type="radio" name="targetDate" value="DateTime" checked>
+            DateTime に統一
+        </label>
+
+        <label>
+            <input type="radio" name="targetDate" value="DateTimeOriginal">
+            DateTimeOriginal に統一
+        </label>
+
+        <label>
+            <input type="radio" name="targetDate" value="DateTimeDigitized">
+            DateTimeDigitized に統一
+        </label>
+    </div>
+
+    <button id="exportBtn">
+        Exif変更ファイルを一括出力
+    </button>
+
+</div>
+
+<div class="drop-area" id="dropArea">
+    <p>写真をドラッグ＆ドロップ</p>
+    <p>またはタップして選択</p>
+    <input type="file" id="fileInput" multiple accept="image/jpeg">
+</div>
+
+<div class="gallery" id="gallery"></div>
+
+<script>
+
+const dropArea = document.getElementById('dropArea');
+const fileInput = document.getElementById('fileInput');
+const gallery = document.getElementById('gallery');
+const exportBtn = document.getElementById('exportBtn');
+
+let photoDataArray = [];
+
+dropArea.addEventListener('click', () => {
+    fileInput.click();
+});
+
+fileInput.addEventListener('change', (e) => {
+    handleFiles(e.target.files);
+});
+
+dropArea.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropArea.classList.add('dragover');
+});
+
+dropArea.addEventListener('dragleave', () => {
+    dropArea.classList.remove('dragover');
+});
+
+dropArea.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropArea.classList.remove('dragover');
+
+    handleFiles(e.dataTransfer.files);
+});
+
+function handleFiles(files){
+
+    [...files].forEach(file => {
+
+        if(!file.type.match(/jpeg/i)){
+            return;
+        }
+
+        const reader = new FileReader();
+
+        reader.onload = function(event){
+
+            const imageUrl = event.target.result;
+
+            EXIF.getData(file, function(){
+
+                const dt  = EXIF.getTag(this, 'DateTime') || '';
+                const dto = EXIF.getTag(this, 'DateTimeOriginal') || '';
+                const dtd = EXIF.getTag(this, 'DateTimeDigitized') || '';
+
+                const item = {
+                    file,
+                    imageUrl,
+                    DateTime: dt,
+                    DateTimeOriginal: dto,
+                    DateTimeDigitized: dtd
+                };
+
+                photoDataArray.push(item);
+
+                addCard(item);
+            });
+        };
+
+        reader.readAsDataURL(file);
+    });
+}
+
+function addCard(item){
+
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    card.innerHTML = `
+        <img class="thumb" src="${item.imageUrl}">
+        <div class="info">
+            <div>
+                <span class="label">ファイル:</span><br>
+                ${item.file.name}
+            </div>
+
+            <div>
+                <span class="label">DateTime:</span><br>
+                ${item.DateTime || '-'}
+            </div>
+
+            <div>
+                <span class="label">DateTimeOriginal:</span><br>
+                ${item.DateTimeOriginal || '-'}
+            </div>
+
+            <div>
+                <span class="label">DateTimeDigitized:</span><br>
+                ${item.DateTimeDigitized || '-'}
+            </div>
+        </div>
+    `;
+
+    gallery.appendChild(card);
+}
+
+exportBtn.addEventListener('click', async () => {
+
+    if(photoDataArray.length === 0){
+        alert('写真がありません');
+        return;
+    }
+
+    const selectedType = document.querySelector('input[name="targetDate"]:checked').value;
+
+    for(const item of photoDataArray){
+
+        const targetValue = item[selectedType];
+
+        if(!targetValue){
+            console.warn('対象日時なし:', item.file.name);
+            continue;
+        }
+
+        const originalBinary = await fileToBinaryString(item.file);
+
+        let exifObj;
+
+        try{
+            exifObj = piexif.load(originalBinary);
+        }catch(e){
+            console.error('Exif読込失敗', item.file.name);
+            continue;
+        }
+
+        exifObj["0th"][piexif.ImageIFD.DateTime] = targetValue;
+
+        exifObj["Exif"][piexif.ExifIFD.DateTimeOriginal] = targetValue;
+
+        exifObj["Exif"][piexif.ExifIFD.DateTimeDigitized] = targetValue;
+
+        const newExif = piexif.dump(exifObj);
+
+        const newData = piexif.insert(newExif, originalBinary);
+
+        const blob = binaryStringToBlob(newData);
+
+        downloadBlob(blob, createOutputFileName(item.file.name));
+    }
+
+    alert('出力完了');
+});
+
+function fileToBinaryString(file){
+
+    return new Promise((resolve,reject)=>{
+
+        const reader = new FileReader();
+
+        reader.onload = function(e){
+            resolve(e.target.result);
+        };
+
+        reader.onerror = reject;
+
+        reader.readAsBinaryString(file);
+    });
+}
+
+function binaryStringToBlob(binary){
+
+    const length = binary.length;
+
+    const array = new Uint8Array(length);
+
+    for(let i=0;i<length;i++){
+        array[i] = binary.charCodeAt(i);
+    }
+
+    return new Blob([array], {type:'image/jpeg'});
+}
+
+function createOutputFileName(name){
+
+    const dotIndex = name.lastIndexOf('.');
+
+    if(dotIndex === -1){
+        return name + 'dc';
+    }
+
+    const base = name.substring(0, dotIndex);
+    const ext = name.substring(dotIndex);
+
+    return base + 'dc' + ext;
+}
+
+function downloadBlob(blob, fileName){
+
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+
+    a.href = url;
+    a.download = fileName;
+
+    document.body.appendChild(a);
+
+    a.click();
+
+    a.remove();
+
+    URL.revokeObjectURL(url);
+}
+
+</script>
+
+</body>
+</html>
