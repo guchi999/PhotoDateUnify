@@ -1,0 +1,3 @@
+写真のExifで異なっている DateTime、DateTimeOriginal、DateTimeDigitized の日時を統一するツールです。
+PCでもスマホでも動きます。
+
